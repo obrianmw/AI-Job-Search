@@ -4,6 +4,7 @@
 !/.gitattributes
 !/.githooks/
 !/README.md
+!/LICENSE
 !/requirements.txt
 !/manage.py
 !/server.cmd

@@ -101,3 +101,7 @@ files are never sent to it. Mailbox passwords and AI keys are kept in Windows Cr
 
 **Never give anyone your `data` folder.** It holds your documents, applications and income. The dashboard has no password while the server
 runs, so lock your screen when you leave the laptop.
+
+## Licence
+
+Free to use, change and share under the [MIT licence](LICENSE). It comes without any warranty.

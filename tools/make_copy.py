@@ -16,7 +16,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent.parent
 NAME = "AI Job Search"
 # Only what is listed here is copied, so a new private file can't slip in.
-FILES = ["server.cmd", "start.bat", "README.md", "requirements.txt", "manage.py", "tools/__init__.py", "tools/control.py"]
+FILES = ["server.cmd", "start.bat", "README.md", "LICENSE", "requirements.txt", "manage.py", "tools/__init__.py", "tools/control.py"]
 FOLDERS = {"config": {".py"}, "jobs": {".py", ".html", ".css", ".js", ".svg", ".png", ".ico", ".woff2"}}
 SKIP = {"__pycache__", "tests"}
 
