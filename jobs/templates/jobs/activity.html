@@ -1,0 +1,9 @@
+{% extends "jobs/base.html" %}{% load scores %}
+{% block title %}Activity | AI Job Search{% endblock %}
+{% block main %}
+<div class="head"><h1>Activity</h1><form method="post" action="{% url 'check_ai' %}">{% csrf_token %}<button class="btn">Check AI</button></form></div>
+<section class="panel"><h2>Your agents</h2><div class="scroll"><table><thead><tr><th>Agent</th><th>What it does</th><th class="n">Used this month</th></tr></thead><tbody>
+{% for n, d, c in agents %}<tr><td><b>{{ n }}</b></td><td>{{ d }}</td><td class="n">{{ c|get:"n"|default:0 }}{% if c|get:"failed" %} <span class="late">({{ c|get:"failed" }} failed)</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<p class="hint">{% if last_call %}Last AI answer: {{ last_call.at|date:"j M, H:i" }}, {% if last_call.ok %}worked{% else %}failed{% endif %}.{% else %}The AI hasn't been used yet.{% endif %} The agents use {{ ai_name }}, and usage counts towards your own account there. <a href="{% url 'settings' %}#ai">Change it</a></p></section>
+<section class="panel"><h2>Recent work</h2>{% if tasks %}<ul class="log">{% for t in tasks %}<li><div><b>{{ t.label }}</b><p class="{% if t.status == 'failed' %}late{% else %}hint{% endif %}">{% if t.status == "queued" %}Waiting{% elif t.status == "running" %}In progress{% else %}{{ t.message }}{% endif %}</p></div><span class="hint">{{ t.created|date:"j M, H:i" }}</span></li>{% endfor %}</ul>{% else %}<p>Nothing yet.</p>{% endif %}</section>
+{% endblock %}

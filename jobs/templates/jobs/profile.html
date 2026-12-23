@@ -1,0 +1,48 @@
+{% extends "jobs/base.html" %}
+{% block title %}Profile | AI Job Search{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Your profile</h1><p class="lead">Every score, CV and letter comes from this page. Correct anything the agent got wrong.</p></div></div>
+<section class="panel">
+  <h2>Fill it in automatically</h2>
+  <p class="hint">New details are added below. Nothing you've typed is overwritten.</p>
+  <form method="post" action="{% url 'profile_documents' %}">{% csrf_token %}
+    <label for="link">Link to your website or online profile</label>
+    <div class="join"><input id="link" name="link" inputmode="url" autocomplete="url" required maxlength="1000" placeholder="yourname.com" aria-describedby="link-help"><button class="btn primary">Fetch details</button></div>
+    <p class="hint" id="link-help">Works with your own website, GitHub, Dribbble, about.me and similar. For LinkedIn or Behance, save your page as a PDF and add it below.</p>
+  </form>
+  <div class="or"><span>or</span></div>
+  <form method="post" action="{% url 'profile_documents' %}" enctype="multipart/form-data" class="stack">{% csrf_token %}
+    <label class="drop" data-drop><b>Drop your CV, LinkedIn PDF or training records here</b><span data-names>PDF, Word, photos and text files all work.</span><input type="file" name="files" multiple required accept="{{ accept }}"></label>
+    <div><button class="btn">Read documents</button></div>
+  </form>
+  {% if documents %}<ul class="log">{% for d in documents %}<li><div><b>{{ d.name }}</b><p class="{% if d.status == 'failed' %}late{% else %}hint{% endif %}">{% if d.status == "reading" %}Reading{% else %}{{ d.message }}{% endif %}</p></div>
+    <div class="pair">{% if d.status == "failed" %}<form method="post" action="{% url 'profile_document' d.pk 'retry' %}">{% csrf_token %}<button class="btn small">Try again</button></form>{% endif %}<form method="post" action="{% url 'profile_document' d.pk 'delete' %}" data-confirm="{% if d.url %}Remove this link from the list?{% else %}Delete this file from the system?{% endif %}">{% csrf_token %}<button class="btn small quiet">{% if d.url %}Remove{% else %}Delete{% endif %}</button></form></div></li>{% endfor %}</ul>{% endif %}
+</section>
+<section class="panel" id="papers">
+  <h2>ID and certificates</h2>
+  <p class="hint">Quick apply attaches these when an advert asks for them, and you check everything before it's sent. The files stay on this laptop. The agents see only the type and issuer.</p>
+  {% if papers %}<ul class="log">{% for d in papers %}<li><div><b>{{ d.title }}</b><p class="hint">{% if d.issuer and d.issuer not in d.title %}{{ d.issuer }}, {% endif %}{% if d.title != d.name %}{{ d.name }}, {% endif %}added {{ d.added|date:"j M Y" }}</p></div>
+    <div class="pair"><a class="btn small" href="{% url 'paper' d.pk %}" target="_blank" aria-label="Open {{ d.title }}">Open</a><form method="post" action="{% url 'paper' d.pk %}" data-confirm="Delete {{ d.title }} from the system?">{% csrf_token %}<button class="btn small quiet" aria-label="Delete {{ d.title }}">Delete</button></form></div></li>{% endfor %}</ul>{% endif %}
+  <form method="post" action="{% url 'add_papers' %}" enctype="multipart/form-data" class="papers">{% csrf_token %}{% include "jobs/_paper_fields.html" with need=1 %}<button class="btn primary">Add</button></form>
+</section>
+<form method="post" data-guard>{% csrf_token %}
+<section class="panel"><h2>About you</h2><div class="stack grid">
+  <label>Full name <input name="full_name" value="{{ p.full_name }}"></label><label>Professional headline <input name="headline" value="{{ p.headline }}" placeholder="Graphic and UI/UX designer"></label>
+  <label>Email <input name="email" type="email" value="{{ p.email }}"></label><label>Phone <input name="phone" value="{{ p.phone }}"></label>
+  <label>Location <input name="location" value="{{ p.location }}" placeholder="City, country"></label><label>LinkedIn profile link <input name="linkedin_url" value="{{ p.linkedin_url }}"></label>
+  <label>Portfolio link <input name="portfolio_url" value="{{ p.portfolio_url }}"></label>
+  <label class="wide">Summary <textarea name="summary" rows="4">{{ p.summary }}</textarea></label>
+  <label class="wide">Skills and competences, one per line <textarea name="skills" rows="7">{{ skills }}</textarea></label>
+</div></section>
+<section class="panel"><h2>Money and living</h2><p class="hint">Used to compare vacancies with your life now. Income and costs are sent to the AI only when it scores living impact, and never appear in applications.</p><div class="stack grid">
+  <label>Your currency <input name="currency" maxlength="3" value="{{ p.currency }}"></label><label>Current monthly income <input name="current_income" inputmode="decimal" value="{{ p.current_income|default_if_none:''|floatformat:'-2' }}"></label>
+  <label>Monthly living costs <input name="monthly_costs" inputmode="decimal" value="{{ p.monthly_costs|default_if_none:''|floatformat:'-2' }}"></label>
+  <label class="check"><input type="checkbox" name="can_relocate" {% if p.can_relocate %}checked{% endif %}> I'm willing to relocate</label>
+  <label class="wide">Living situation <textarea name="living_notes" rows="3" placeholder="Family, commute, home internet and power, hours you can work">{{ p.living_notes }}</textarea></label>
+</div></section>
+{% for s in sections %}<section class="panel" data-section><h2>{{ s.title }}</h2><div data-rows>{% for row in s.rows %}{% include "jobs/_row.html" %}{% endfor %}</div>
+<template><fieldset class="row"><legend class="sr">{{ s.one }}</legend>{% for n, l in s.fields %}<label class="{% if n == 'details' or n == 'description' %}wide{% endif %}">{{ l }} {% if n == 'details' or n == 'description' %}<textarea name="{{ s.key }}-{{ n }}" rows="3"></textarea>{% else %}<input name="{{ s.key }}-{{ n }}">{% endif %}</label>{% endfor %}<div class="wide"><button type="button" class="btn small quiet" data-remove>Remove this {{ s.one }}</button></div></fieldset></template>
+<button type="button" class="btn small" data-add>Add {{ s.one }}</button></section>{% endfor %}
+<div class="savebar"><button class="btn primary">Save profile</button></div>
+</form>
+{% endblock %}

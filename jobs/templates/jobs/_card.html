@@ -1,0 +1,21 @@
+{% load scores %}<li class="card"><article>
+  <header>
+    <div class="score {% if v.overall is None %}quick{% endif %}"><b>{% if v.overall is None %}{{ v.quick_match }}{% else %}{{ v.overall }}{% endif %}</b><span>{% if v.overall is None %}keyword match{% else %}overall{% endif %}</span></div>
+    <p class="badges"><span{% if v.mode != "remote" and v.mode != "onsite" %} class="ask"{% endif %}>{% if v.mode == "remote" %}Remote{% elif v.mode == "onsite" %}Onsite{% else %}Onsite or remote?{% endif %}</span>{% if v.where != "unknown" %}<span>{{ v.country }}</span>{% endif %}{% if v.kind == "task" %}<span>Freelance</span>{% endif %}</p>
+  </header>
+  <div class="what">
+    <h3><a href="{% url 'vacancy' v.pk %}" title="{{ v.title }}">{{ v.title }}</a></h3>
+    <p class="one">{{ v.company|default:"Employer not stated" }}</p>
+    <p class="one">{% if v.pay_text %}{% if v.pay_estimated %}<abbr title="Estimated by the agents, not stated in the advert">Est.</abbr> {% endif %}<b>{{ v.pay_text }}</b>{% else %}Pay not stated{% endif %}</p>
+    {% if v.match_detail.blocker %}<p class="say blocker">{{ v.match_detail.blocker }}</p>{% elif v.match_detail.verdict %}<p class="say">{{ v.match_detail.verdict }}</p>{% endif %}
+  </div>
+  {% if v.overall is not None %}<div class="meters">{% meter "Relevance" v.relevance %}{% meter "Chance" v.chance %}{% meter "Money" v.financial %}{% meter "Living" v.living %}</div>{% endif %}
+  <footer>
+    <span class="one {% if v.deadline and v.deadline < today %}late{% endif %}">{% if v.deadline %}{% if v.deadline < today %}Closed{% else %}<i>Closes</i>{% endif %} {{ v.deadline|date:"j M" }}{% elif v.source %}{{ v.source.name }}{% elif v.advert %}Your upload{% endif %}</span>
+    <form class="pair" method="post" action="{% url 'set_status' v.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      {% if v.status == "new" or v.status == "dismissed" %}<button class="btn small" name="status" value="saved">Save</button>{% else %}<span class="tag">{{ v.get_status_display }}</span>{% endif %}
+      {% if v.status in "new saved preparing" %}<a class="btn small primary" href="{% url 'apply' v.pk %}" aria-label="Quick apply for {{ v.title }}">Apply</a>{% elif v.status in "applied interview offer rejected" %}<a class="btn small" href="{% url 'apply' v.pk %}" aria-label="Apply again for {{ v.title }}">Apply again</a>{% endif %}
+      {% if v.status != "dismissed" %}<button class="btn small quiet x" name="status" value="dismissed" title="Dismiss" aria-label="Dismiss {{ v.title }}">&times;</button>{% endif %}
+    </form>
+  </footer>
+</article></li>

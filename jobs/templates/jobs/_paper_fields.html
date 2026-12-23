@@ -1,0 +1,4 @@
+<label>Type <select name="kind" {% if need %}required{% endif %}><option value="">Choose a type</option>{% for group, items in groups %}<optgroup label="{{ group }}">{% for k, l in items %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+<label>Issued by <input name="issuer" list="issuers" maxlength="200" autocomplete="off" placeholder="Institution or authority"></label>
+<label>File <input type="file" name="uploads" multiple {% if need %}required{% endif %} accept="{{ accept }}"></label>
+<datalist id="issuers">{% for x in issuers %}<option value="{{ x }}">{% endfor %}</datalist>

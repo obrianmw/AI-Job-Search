@@ -1,0 +1,43 @@
+{% extends "jobs/base.html" %}{% load scores %}
+{% block title %}Settings | AI Job Search{% endblock %}
+{% block main %}
+<div class="head"><h1>Settings</h1></div>
+<section class="panel"><h2>Skill sets</h2><p class="hint">Each skill set is a kind of work you want. The Scout searches for all of them and keeps the best match.</p>
+{% for s in skill_sets %}<details class="item"><summary>{{ s.name }} <span class="hint">{{ s.get_work_display }}, {{ s.get_place_display|lower }}, {{ s.n }} found{% if not s.active %}, paused{% endif %}</span></summary>{% include "jobs/_skillset.html" %}</details>{% endfor %}
+<details class="item" {% if not skill_sets %}open{% endif %}><summary>Add a skill set</summary>{% include "jobs/_skillset.html" with s=blank %}</details></section>
+<section class="panel"><h2>Job links</h2><p class="hint">Add a jobs feed, a careers page or a job board category. Feeds are the most reliable. Each site's robots rules are respected.</p>
+<form method="post" action="{% url 'save_source' %}" class="inline">{% csrf_token %}<label>Link <input name="url" inputmode="url" placeholder="https://" required></label><label>Name <input name="name" placeholder="Optional"></label><button class="btn primary">Add link</button></form>
+<ul class="log">{% for s in sources %}<li class="{% if not s.enabled %}off{% endif %}"><div><b>{{ s.name }}</b> <a class="hint" href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url|host }}</a><p class="{% if s.ok is False %}late{% else %}hint{% endif %}">{% if s.last_checked %}{{ s.message }}{% if s.ok %}.{% endif %} {{ s.n }} on your dashboard. Checked {{ s.last_checked|date:"j M, H:i" }}{% else %}Not checked yet{% endif %}</p></div>
+<form method="post" action="{% url 'save_source' %}" class="pair">{% csrf_token %}<input type="hidden" name="id" value="{{ s.pk }}"><button class="btn small" name="check" value="1">Check now</button><button class="btn small" name="toggle" value="1">{% if s.enabled %}Pause{% else %}Resume{% endif %}</button><button class="btn small quiet" name="delete" value="1" data-ask="Delete this job link?">Delete</button></form></li>{% endfor %}</ul></section>
+<section class="panel"><h2>LinkedIn</h2><p>LinkedIn doesn't allow automated reading, and trying could get your account restricted. Two safe ways to use it:</p><ul><li><b>Your profile:</b> save it as a PDF and add it on the <a href="{% url 'profile' %}">Profile</a> page.</li><li><b>Its vacancies:</b> turn on LinkedIn job alerts, save the alert email as an .eml file, then <a href="{% url 'add_advert' %}">add it</a>. Every vacancy in the email is read. Screenshots and pasted text work too.</li></ul></section>
+<section class="panel" id="mailbox"><h2>Email alerts and replies</h2>
+{% if prefs.mail_address %}
+<p>Connected to <b>{{ prefs.mail_address }}</b>.{% if prefs.replies_checked %} <span class="hint">Replies last checked {{ prefs.replies_checked|date:"j M, H:i" }}.</span>{% endif %}</p>
+<form method="post" action="{% url 'save_mailbox' %}" class="pair">{% csrf_token %}<button class="btn small" name="test" value="1">Send me a test email</button><button class="btn small" name="check" value="1">Check for replies now</button><button class="btn small quiet" name="disconnect" value="1" data-ask="Disconnect this mailbox and delete its password from this laptop?">Disconnect</button></form>
+<form method="post" action="{% url 'save_mailbox' %}" class="stack grid" style="margin-top:1rem">{% csrf_token %}<input type="hidden" name="rules" value="1">
+<label class="check wide"><input type="checkbox" name="alerts" {% if prefs.alerts %}checked{% endif %}> Email me about strong, well-paid matches</label>
+<label>Overall score at least <input type="number" min="1" max="100" name="alert_overall" value="{{ prefs.alert_overall }}"></label>
+<label>Money score at least <input type="number" min="1" max="100" name="alert_financial" value="{{ prefs.alert_financial }}"></label>
+<p class="hint wide">A money score of 60 is a clear improvement on your current income. It needs your income or living costs in your profile. Pay that was estimated is marked in the email.</p>
+<label class="check wide"><input type="checkbox" name="track_replies" {% if prefs.track_replies %}checked{% endif %}> Watch for replies to my applications, every 15 minutes while the system is running</label>
+<div class="wide"><button class="btn">Save email settings</button></div></form>
+{% else %}
+<p>Connect your own mailbox to send applications, get an email about strong, well-paid matches, and see employers' replies here.</p>
+<ul><li>Alerts only ever go to your own address. An application goes to an employer only when you review it and press Send.</li><li>Only messages from employers you applied to are opened. Nothing is deleted or marked as read.</li><li>The password is kept in Windows Credential Manager on this laptop.</li></ul>
+<form method="post" action="{% url 'save_mailbox' %}" class="stack grid">{% csrf_token %}<input type="hidden" name="connect" value="1">
+<label>Email address <input type="email" name="mail_address" autocomplete="username" required></label><label>App password <input type="password" name="password" autocomplete="off" required></label>
+<p class="hint wide">Gmail needs an app password: turn on 2-Step Verification, then create one at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>. Outlook.com and Hotmail don't allow this kind of sign-in.</p>
+<details class="wide"><summary>Not using Gmail?</summary><div class="stack grid"><label>Incoming server (IMAP, port 993) <input name="imap_host" value="{{ prefs.imap_host }}"></label><label>Outgoing server (SMTP, port 465) <input name="smtp_host" value="{{ prefs.smtp_host }}"></label></div></details>
+<div class="wide"><button class="btn primary">Connect mailbox</button></div></form>
+{% endif %}</section>
+{% include "jobs/_ai.html" %}
+<section class="panel"><h2>Searching and scoring</h2><form method="post" action="{% url 'save_preferences' %}" class="stack grid">{% csrf_token %}
+<label class="check wide"><input type="checkbox" name="auto_refresh" {% if prefs.auto_refresh %}checked{% endif %}> Refresh automatically while the system is running</label>
+<label>Hours between refreshes (1 to 24) <input type="number" min="1" max="24" name="refresh_hours" value="{{ prefs.refresh_hours }}"></label>
+<label>Ignore adverts older than, days <input type="number" min="1" max="365" name="max_age_days" value="{{ prefs.max_age_days }}"></label>
+<label>Keep keyword matches from (1 to 100) <input type="number" min="1" max="100" name="min_quick_match" value="{{ prefs.min_quick_match }}"></label>
+<label>Most vacancies scored by AI each day <input type="number" min="0" max="200" name="daily_ai_scores" value="{{ prefs.daily_ai_scores }}"></label>
+<label class="wide">Regions you can work remotely from, besides your own country <input name="work_from" value="{{ prefs.work_from }}"></label>
+<p class="hint wide">Remote jobs limited to other places are skipped. This works once your profile has your location, written as city, country.</p>
+<div class="wide"><button class="btn">Save search settings</button></div></form></section>
+{% endblock %}

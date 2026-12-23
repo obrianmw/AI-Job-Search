@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stops private details from being published. See docs/DEVELOPERS.md.
+exec .venv/Scripts/python.exe -X utf8 tools/privacy_check.py push

@@ -1,0 +1,26 @@
+<section class="panel" id="ai"><h2>AI service</h2>
+<p>{% if prefs.ai_service == "claude" and not ai_ready %}No service has been used yet. Choose one below.{% else %}The agents use <b>{{ ai_name }}</b>{% if prefs.ai_model %} with <b>{{ prefs.ai_model }}</b>{% if prefs.ai_light %}, and {{ prefs.ai_light }} for simple reading{% endif %}{% endif %}.{% endif %}
+{% if not ai.search %} <span class="late">It can't search the web, so employers aren't looked up online.</span>{% endif %}</p>
+<div class="pair"><form method="post" action="{% url 'check_ai' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'settings' %}#ai"><button class="btn small">Check AI</button></form>
+{% if prefs.ai_service != "claude" %}<form method="post" action="{% url 'save_ai' %}" class="pair">{% csrf_token %}<button class="btn small" name="change" value="1">Change model</button><button class="btn small quiet" name="disconnect" value="1" data-ask="Disconnect {{ ai_name }} and delete its key from this laptop?">Disconnect</button></form>{% endif %}</div>
+{% if ai_pending %}
+<form method="post" action="{% url 'save_ai' %}" class="stack grid after">{% csrf_token %}
+<div class="notice info wide"><p><strong>{{ ai_pending.name }} is connected.</strong> Choose a model to finish. Stronger models write better applications and usually cost more.</p></div>
+<label>Main model <select name="model" required><option value="">Choose one</option>{% for m in ai_pending.models %}<option {% if m == ai_pending.model %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<label>Lighter model for reading job pages <select name="light"><option value="">Same as the main model</option>{% for m in ai_pending.models %}<option {% if m == ai_pending.light %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+<p class="hint wide">To read photos and scans, the main model must accept images. Each model is tested with one small request before the agents switch.</p>
+<div class="wide pair"><button class="btn primary" name="use" value="1">Test and use</button><button class="btn" name="cancel" value="1" formnovalidate>Cancel</button></div></form>
+{% else %}
+<details class="item" {% if not ai_ready %}open{% endif %}><summary>{% if ai_ready %}Use a different service{% else %}Choose a service{% endif %}</summary>
+<form method="post" action="{% url 'save_ai' %}" class="stack" data-services>{% csrf_token %}
+<div class="grid choices">{% for k, s in ai_services %}<label class="pick"><input type="radio" name="service" value="{{ k }}" required {% if k == prefs.ai_service %}checked{% endif %}><span><b>{{ s.name }}</b><small>{{ s.about }}</small></span></label>{% endfor %}</div>
+<p class="hint" data-for="claude">Install Claude Code, open PowerShell, type <code>claude auth login --claudeai</code> and sign in. It needs a paid Claude plan. <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener">How to install it</a></p>
+<p class="hint" data-for="ollama">Install <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a>, download a model in it, and keep it open. Small models make more mistakes, so check applications carefully.</p>
+<label data-for="ollama other">Service address <input name="url" inputmode="url" autocomplete="off" maxlength="300" placeholder="https://"></label>
+<p class="hint" data-for="other">For example: {% for n, u in ai_examples %}{{ n }} <code>{{ u }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+<p class="hint" data-for="ollama">Leave the address empty when Ollama runs on this laptop.</p>
+<label data-for="anthropic openai gemini openrouter other">Key <input type="password" name="key" autocomplete="off" maxlength="400"></label>
+<p class="hint" data-for="anthropic openai gemini openrouter">Get one here: {% for k, s in ai_services %}{% if s.key_page %}<a data-for="{{ k }}" href="{{ s.key_page }}" target="_blank" rel="noopener">{{ s.name }} keys</a> {% endif %}{% endfor %}</p>
+<p class="hint">The service you choose receives your profile and the adverts the agents work on, never your ID or certificate files. Keys are kept in Windows Credential Manager on this laptop.</p>
+<div><button class="btn primary">Connect</button></div></form></details>
+{% endif %}</section>

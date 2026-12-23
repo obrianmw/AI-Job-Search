@@ -1,0 +1,1 @@
+<ul class="files">{% for f in mail.files %}<li><a href="{% url 'email_file' mail.pk forloop.counter0 %}" target="_blank" rel="noopener">{{ f.name }}</a> <span class="hint">{{ f.size|filesizeformat }}</span></li>{% empty %}<li class="hint">No attachments</li>{% endfor %}</ul>

@@ -1,0 +1,44 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}AI Job Search{% endblock %}</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23123f38'/><path d='M8 21h4v3H8zM14 15h4v9h-4zM20 8h4v16h-4z' fill='%23f4c84a'/></svg>">
+<script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="{% static 'jobs/app.css' %}">
+<script src="{% static 'jobs/app.js' %}" defer></script>
+</head>
+<body data-pulse="{% url 'pulse' %}" data-working="{{ working }}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="{% url 'dashboard' %}">AI Job Search</a>
+  <nav aria-label="Main">
+    <a href="{% url 'dashboard' %}" {% if page == 'dashboard' or page == 'vacancy' %}aria-current="page"{% endif %}>Dashboard</a>
+    <a href="{% url 'applied' %}" {% if page == 'applied' %}aria-current="page"{% endif %}>Applied{% if applied_count %} <span class="count">{{ applied_count }}</span>{% endif %}</a>
+    <a href="{% url 'add_advert' %}" {% if page == 'add_advert' %}aria-current="page"{% endif %}>Add advert</a>
+    <a href="{% url 'profile' %}" {% if page == 'profile' %}aria-current="page"{% endif %}>Profile</a>
+    <a href="{% url 'settings' %}" {% if page == 'settings' %}aria-current="page"{% endif %}>Settings</a>
+    <a href="{% url 'activity' %}" {% if page == 'activity' %}aria-current="page"{% endif %}>Activity</a>
+  </nav>
+  <a class="working" id="working" href="{% url 'activity' %}" {% if not working %}hidden{% endif %}><span class="dot"></span><span id="working-text">{{ working }} working</span></a>
+  <div class="theme" role="group" aria-label="Colour mode" hidden>
+    <button type="button" data-theme-set="light" title="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span class="sr">Light</span></button>
+    <button type="button" data-theme-set="dark" title="Dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span class="sr">Dark</span></button>
+    <button type="button" data-theme-set="" title="Same as this device"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20.5h6"/></svg><span class="sr">Same as this device</span></button>
+  </div>
+</header>
+<main id="main">
+  {% if ai_problem %}
+  <div class="notice warn" role="status">
+    <p><strong>The AI agents are paused.</strong> {{ ai_problem }} Searching and keyword matching still work.</p>
+    <form method="post" action="{% url 'check_ai' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn small">Check AI</button></form>{% if page != "settings" %}<a class="btn small" href="{% url 'settings' %}#ai">AI service</a>{% endif %}
+  </div>
+  {% endif %}
+  {% for i in incidents %}<div class="notice warn" role="status"><p><strong>{{ i.at|date:"j M, H:i" }}:</strong> {{ i.text }} Use Stop in the control window next time.</p><form method="post" action="{% url 'incident_seen' i.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn small">OK</button></form></div>{% endfor %}
+  {% for r in unread %}{% if page != "vacancy" %}<a class="notice info" href="{% url 'vacancy' r.vacancy_id %}#replies"><p><strong>Reply from {{ r.sender_name|default:r.sender }}</strong> about {{ r.vacancy.title }}: {{ r.subject|truncatechars:80 }}</p></a>{% endif %}{% endfor %}
+  {% for m in messages %}<div class="notice {{ m.tags }}" role="status"><p>{{ m }}</p></div>{% endfor %}
+  <a class="notice info" id="fresh" href="" hidden><p>The agents finished some work. <strong>Refresh to see it</strong></p></a>
+  {% block main %}{% endblock %}
+</main>
+</body>
+</html>

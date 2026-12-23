@@ -1,0 +1,10 @@
+<form method="post" action="{% url 'save_skill_set' %}" class="stack grid">{% csrf_token %}{% if s.pk %}<input type="hidden" name="id" value="{{ s.pk }}">{% endif %}
+<label>Name <input name="name" value="{{ s.name }}" placeholder="Graphic design" required></label>
+<label>Looking for <select name="work">{% for k, l in work %}<option value="{{ k }}" {% if s.work == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+<label class="wide">Keywords, separated by commas <textarea name="keywords" rows="2" placeholder="graphic designer, UI/UX, UI designer, UX designer, brand designer, Figma, illustrator" required>{{ s.keywords }}</textarea></label>
+<label class="wide">Leave out titles containing <input name="exclude" value="{{ s.exclude }}" placeholder="intern, director"></label>
+<label>Place <select name="place">{% for k, l in place %}<option value="{{ k }}" {% if s.place == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+<label>Countries or cities <input name="locations" value="{{ s.locations }}" placeholder="Leave empty for anywhere"></label>
+<label>Least monthly pay, {{ currency }} <input name="min_monthly_pay" inputmode="decimal" value="{{ s.min_monthly_pay|default_if_none:''|floatformat:'-2' }}"></label>
+<label class="check"><input type="checkbox" name="active" {% if s.active %}checked{% endif %}> Use in searches</label>
+<div class="wide pair"><button class="btn {% if not s.pk %}primary{% endif %}">{% if s.pk %}Save{% else %}Add skill set{% endif %}</button>{% if s.pk %}<button class="btn quiet" name="delete" value="1" formnovalidate data-ask="Delete this skill set?">Delete</button>{% endif %}</div></form>

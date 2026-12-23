@@ -1,0 +1,17 @@
+{% extends "jobs/base.html" %}
+{% block title %}Add advert | AI Job Search{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Add an advert</h1><p class="lead">For adverts from newspapers, WhatsApp, LinkedIn or anywhere else. One file can hold several vacancies.</p></div></div>
+<form method="post" enctype="multipart/form-data" class="panel stack">{% csrf_token %}
+  <label class="drop" data-drop><b>Drop files here, or choose them</b><span data-names>PDF, Word (.docx), photos and screenshots, text, RTF, HTML, OpenDocument or saved emails (.eml), up to 20 MB each</span><input type="file" name="files" multiple accept="{{ accept }}"></label>
+  <label>Or paste the advert's text <textarea name="text" rows="7"></textarea></label>
+  <label>Link to the advert <input name="url" type="text" inputmode="url" placeholder="https://"></label>
+  <p class="hint">LinkedIn, Indeed, Glassdoor, Upwork, Fiverr and Facebook don't allow automated reading. For those, paste the text and add the link so you can find it again.</p>
+  <div><button class="btn primary">Add advert</button></div>
+</form>
+{% if adverts %}<section class="panel"><h2>Added by you</h2><ul class="log">
+{% for a in adverts %}<li><div><b>{{ a.name|truncatechars:90 }}</b>{% if a.status == "reading" %}<p class="hint">Reading</p>{% else %}<p class="{% if a.status == 'failed' %}late{% else %}hint{% endif %}">{{ a.message }}</p>{% endif %}
+{% for v in a.vacancies.all %}<p><a href="{% url 'vacancy' v.pk %}">{{ v.title }}</a>{% if v.company %}, {{ v.company }}{% endif %}</p>{% endfor %}</div>
+{% if a.status == "failed" %}<form method="post" action="{% url 'retry_advert' a.pk %}">{% csrf_token %}<button class="btn small">Try again</button></form>{% endif %}</li>{% endfor %}
+</ul></section>{% endif %}
+{% endblock %}

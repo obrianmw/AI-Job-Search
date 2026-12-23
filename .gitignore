@@ -1,0 +1,21 @@
+# Everything is ignored unless it's listed here, so private files can't slip in.
+/*
+!/.gitignore
+!/.gitattributes
+!/.githooks/
+!/README.md
+!/requirements.txt
+!/manage.py
+!/server.cmd
+!/start.bat
+!/config/
+!/jobs/
+!/tools/
+!/docs/
+/docs/*
+!/docs/DEVELOPERS.md
+data/
+.env*
+__pycache__/
+*.pyc
+*.sqlite3*

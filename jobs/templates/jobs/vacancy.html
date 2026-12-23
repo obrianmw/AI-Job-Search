@@ -1,0 +1,128 @@
+{% extends "jobs/base.html" %}{% load scores %}
+{% block title %}{{ v.title }} | AI Job Search{% endblock %}
+{% block main %}
+<p class="crumb">{% if v.status in "applied interview offer rejected" %}<a href="{% url 'applied' %}">Back to Applied</a>{% elif v.status == "dismissed" %}<a href="{% url 'dashboard' %}?status=dismissed">Back to Dismissed</a>{% else %}<a href="{% url 'dashboard' %}">Back to dashboard</a>{% endif %}</p>
+<div class="head">
+  <div><h1>{{ v.title }}</h1>
+    <p class="meta big">{% if v.company %}<span>{{ v.company }}</span>{% endif %}{% if v.location and v.location != "Remote" %}<span title="{{ v.location }}">{{ v.location|truncatechars:80 }}</span>{% endif %}{% if v.remote %}<span>Remote</span>{% endif %}{% if v.kind == "task" %}<span class="tag">Freelance</span>{% endif %}</p>
+  </div>
+  <div class="pair end"><a class="btn {% if v.status in "new saved preparing dismissed" %}primary{% endif %}" href="{% url 'apply' v.pk %}">{% if v.status in "applied interview offer rejected" %}Apply again{% else %}Quick apply{% endif %}</a>
+  <form class="status" method="post" action="{% url 'set_status' v.pk %}">{% csrf_token %}<label>Status <select name="status" data-submit>{% for k, l in statuses %}<option value="{{ k }}" {% if k == v.status %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label><noscript><button class="btn small">Move</button></noscript></form></div>
+</div>
+{% if active %}<div class="notice info" role="status"><p><span class="dot"></span> {{ active.label }}: {% if active.status == "queued" %}waiting for its turn{% else %}in progress{% endif %}. This page updates when it's done.</p></div>
+{% elif failed %}<div class="notice error" role="status"><p><strong>{{ failed.label }}</strong> didn't finish. {{ failed.message }}</p></div>{% endif %}
+
+<section class="panel" id="advert"><h2>The advert</h2>
+<div class="adv">
+  <div>{% if v.description|length > 60 %}<div class="advert" id="advert-text" data-fold>{{ v.description|advert }}</div>
+    <button type="button" class="btn small" data-unfold="advert-text" aria-expanded="false" hidden>Show the full advert</button>
+    {% else %}<p>{% if v.description %}{{ v.description }} {% endif %}The full text couldn't be read.{% if v.url %} <a href="{{ v.url }}" target="_blank" rel="noopener">Open the advert on {{ v.url|host }}</a>, or paste its text under Correct the details.{% endif %}</p>{% endif %}</div>
+  <dl class="facts">
+    {% if v.company %}<div><dt>Employer</dt><dd>{{ v.company }}</dd></div>{% endif %}
+    <div><dt>Location</dt><dd title="{{ v.location }}">{{ v.location|truncatechars:80|default:"Not stated" }}</dd></div>
+    <div><dt>Work</dt><dd>{% if v.remote %}Remote{% elif v.remote is False %}Onsite{% else %}Onsite or remote not stated{% endif %}{% if v.kind == "task" %}, freelance{% endif %}</dd></div>
+    <div><dt>Pay</dt><dd>{% if v.pay_text and not v.pay_estimated %}{{ v.pay_text }}{% else %}Not stated{% if v.pay_text %} <span class="hint">The agents estimate {{ v.pay_text }}</span>{% endif %}{% endif %}</dd></div>
+    <div><dt>{% if v.deadline and v.deadline < today %}Closed{% else %}Closes{% endif %}</dt><dd{% if v.deadline and v.deadline < today %} class="late"{% endif %}>{{ v.deadline|date:"j F Y"|default:"Not stated" }}</dd></div>
+    {% if v.apply_email %}<div><dt>Apply to</dt><dd>{{ v.apply_email }}</dd></div>{% endif %}
+    {% if v.posted %}<div><dt>Posted</dt><dd>{{ v.posted|date:"j F Y" }}</dd></div>{% endif %}
+    {% if v.source or v.advert %}<div><dt>Found through</dt><dd>{% if v.source %}{{ v.source.name }}{% else %}Your upload{% endif %}</dd></div>{% endif %}
+    {% if v.url %}<div><dt>Original</dt><dd><a href="{{ v.url }}" target="_blank" rel="noopener">Open on {{ v.url|host }}</a></dd></div>{% endif %}
+  </dl>
+</div></section>
+<section class="panel" id="fit"><h2>How well you fit</h2>
+<div class="fit">
+  <div class="scores">
+  {% if v.overall is None %}
+    <div class="score quick"><b>{{ v.quick_match }}</b><span>keyword match</span></div>
+  {% else %}
+    <div class="score"><b>{{ v.overall }}</b><span>overall</span></div>
+    {% meter "Relevance" v.relevance %}{% meter "Chance of being considered" v.chance %}{% meter "Financial impact" v.financial %}{% meter "Living impact" v.living %}
+  {% endif %}
+  <form method="post" action="{% url 'start_work' v.pk 'score' %}">{% csrf_token %}<button class="btn small" {% if active %}disabled{% endif %}>{% if v.overall is None %}Score this{% else %}Score again{% endif %}</button></form>
+  </div>
+  <div>
+  {% if v.match_detail.blocker %}<p class="blocker">{{ v.match_detail.blocker }}</p>{% endif %}
+  {% if v.match_detail.verdict %}<p>{{ v.match_detail.verdict }}</p>{% endif %}
+  {% if v.match_detail.reasons %}<h3>In your favour</h3><ul>{% for r in v.match_detail.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  {% if v.match_detail.gaps %}<h3>Gaps</h3><ul>{% for x in v.match_detail.gaps %}<li>{{ x.gap }} <span class="hint">{{ x.advice }}</span></li>{% endfor %}</ul>{% endif %}
+  {% if v.overall is None %}<p>The Matcher hasn't scored this yet, so this only counts your keywords and skills.</p>{% else %}<p class="hint">Estimates to help you choose, not predictions. 50 for living means no real change.</p>{% endif %}
+  </div>
+</div></section>
+{% if replies or v.applied_at %}<section class="panel" id="replies"><details open><summary>Replies {% if replies %}<span>{{ replies|length }}</span>{% endif %}</summary>
+{% for r in replies %}<details class="item" {% if forloop.first %}open{% endif %}><summary>{{ r.subject }}</summary><p class="hint">{{ r.sender_name }} &lt;{{ r.sender }}&gt;, {{ r.at|date:"j M Y, H:i" }}{% if r.spam %}. <span class="late">Found in your spam folder</span>{% endif %}</p><div class="advert">{{ r.body|linebreaks }}</div></details>{% endfor %}
+{% if replies %}<p class="hint">Check the sender's address before sharing documents or paying anything. Reply from your own email app, then update the status above.</p>
+{% elif not mail_on %}<p>Applied {{ v.applied_at|date:"j F Y" }}. <a href="{% url 'settings' %}#mailbox">Connect your mailbox</a> to watch for a reply.</p>
+{% elif not v.apply_email %}<p>Applied {{ v.applied_at|date:"j F Y" }}. Add the employer's email under Correct the details to watch for a reply.</p>
+{% else %}<p>Applied {{ v.applied_at|date:"j F Y" }}. No reply yet. Watching for {{ v.apply_email }}{% if not shared_mail %} and anyone else at that organisation{% endif %}.</p>{% endif %}
+</details></section>{% endif %}
+{% if emails %}<section class="panel" id="sent"><details><summary>What you sent <span>{{ emails|length }} email{{ emails|length|pluralize }}</span></summary>
+{% for mail in emails %}<details class="item"><summary>{{ mail.subject }}</summary>
+<p class="hint">{% if mail.status == "test" %}A test sent to yourself on {{ mail.sent_at|date:"j F Y, H:i" }}. The employer didn't receive it.{% elif mail.status == "sent" %}Sent to {{ mail.to }} on {{ mail.sent_at|date:"j F Y, H:i" }}. {{ mail.message }}{% else %}<span class="late">May not have been sent</span> to {{ mail.to }}. Look in your mailbox's Sent folder. If it isn't there, use Quick apply again.{% endif %}</p>
+<div class="letter">{{ mail.body|linebreaks }}</div>{% include "jobs/_files.html" %}</details>{% endfor %}</details></section>{% endif %}
+{% if app %}
+<section class="panel" id="application"><details {% if v.status in "new saved preparing" %}open{% endif %}><summary>Your application {% if app.concerns %}<span class="late">{{ app.concerns|length }} claim{{ app.concerns|length|pluralize }} to check</span>{% elif not app.checked %}<span>Edited since it was checked</span>{% else %}<span>Checked</span>{% endif %}</summary>
+  <div class="again">
+    <form method="post" action="{% url 'start_work' v.pk 'prepare' %}" data-confirm="Write it again? This replaces the current drafts, including your edits.">{% csrf_token %}<button class="btn small" {% if active %}disabled{% endif %}>Write it again</button></form></div>
+  {% if app.strategy %}<p class="verdict">{{ app.strategy }}</p>{% endif %}
+  {% if app.concerns %}<div class="notice error"><div><p><strong>Check these claims before you send anything.</strong> Your profile doesn't support them.</p><ul>{% for c in app.concerns %}<li><b>{{ c.where }}:</b> {{ c.claim }} <span class="hint">{{ c.why }}</span></li>{% endfor %}</ul></div></div>
+  {% elif app.checked %}<p class="good">The Checker found every claim supported by your profile.</p>{% endif %}
+  {% if not app.checked %}<div class="notice warn"><p>You've edited this since it was checked.</p><form method="post" action="{% url 'start_work' v.pk 'check' %}">{% csrf_token %}<button class="btn small" {% if active %}disabled{% endif %}>Check claims</button></form></div>{% endif %}
+  <form method="post" action="{% url 'save_application' v.pk %}" class="stack" data-guard>{% csrf_token %}
+    <details open><summary>CV</summary>
+      <label>Headline <input name="headline" value="{{ app.cv.headline }}"></label>
+      <label>Profile <textarea name="summary" rows="4">{{ app.cv.summary }}</textarea></label>
+      <label>Skills, in order <textarea name="skills" rows="2">{{ app.cv.skills|join:", " }}</textarea></label>
+      {% for i, e, bullets in cv_experience %}<label>{{ e.title }}{% if e.employer %}, {{ e.employer }}{% endif %} <textarea name="bullets-{{ i }}" rows="4">{{ bullets }}</textarea></label>{% endfor %}
+      <p class="links">Download the CV: <a href="{% url 'download' v.pk 'cv' 'docx' %}">Word</a> <a href="{% url 'download' v.pk 'cv' 'pdf' %}">PDF</a></p>
+    </details>
+    <details open><summary>{% if v.kind == "task" %}Proposal{% else %}Cover letter{% endif %}</summary>
+      <label class="bare"><span class="sr">Text</span><textarea name="cover_letter" id="letter" rows="16">{{ app.cover_letter }}</textarea></label>
+      <p class="links"><button type="button" class="btn small" data-copy="letter">Copy</button> Download: <a href="{% url 'download' v.pk 'letter' 'docx' %}">Word</a> <a href="{% url 'download' v.pk 'letter' 'pdf' %}">PDF</a></p>
+    </details>
+    <details open><summary>Email</summary>
+      <label>Subject <input name="email_subject" value="{{ app.email_subject }}"></label>
+      <label>Message <textarea name="email_body" id="email" rows="9">{{ app.email_body }}</textarea></label>
+      <p class="links"><button type="button" class="btn small" data-copy="email">Copy</button> <span class="hint">Save your changes, then use Quick apply to attach files and send.</span></p>
+    </details>
+    <button class="btn primary">Save changes</button>
+  </form>
+</details></section>
+{% else %}
+<section class="panel cta">
+  <h2>Prepare an application</h2>
+  <p>The agents research the employer, tailor your CV, write a {% if v.kind == "task" %}proposal{% else %}cover letter{% endif %} and email, then check every claim against your profile.</p>
+  <form method="post" action="{% url 'start_work' v.pk 'prepare' %}">{% csrf_token %}<button class="btn primary" {% if active %}disabled{% endif %}>Prepare application</button></form>
+</section>
+{% endif %}
+{% if v.impact_detail %}<section class="panel" id="effect"><details data-keep><summary>Effect on you <span>Money {{ v.financial|default_if_none:"not scored" }}, daily life {{ v.living|default_if_none:"not scored" }}</span></summary>
+  <h3>Money</h3><ul>{% for l in v.impact_detail.money.lines %}<li>{{ l }}</li>{% endfor %}</ul>
+  {% if v.pay_estimated %}<p class="hint">Based on estimated pay. {{ v.impact_detail.estimate_basis }}</p>{% endif %}
+  <h3>Daily life</h3><p>{{ v.impact_detail.summary }}</p>
+  <ul>{% for l in v.impact_detail.positives %}<li class="plus">{{ l }}</li>{% endfor %}{% for l in v.impact_detail.costs %}<li class="minus">{{ l }}</li>{% endfor %}</ul>
+  {% if v.impact_detail.assumptions %}<p class="hint">Assumed: {{ v.impact_detail.assumptions|join:" " }}</p>{% endif %}
+</details></section>{% endif %}
+{% if v.employer_brief %}<section class="panel" id="employer"><details data-keep><summary>The employer {% if v.employer_brief.cautions %}<span class="late">{{ v.employer_brief.cautions|length }} warning sign{{ v.employer_brief.cautions|length|pluralize }}</span>{% elif v.employer_brief.searched is False %}<span class="late">Not looked up online</span>{% elif not v.employer_brief.found %}<span class="late">Couldn't be identified</span>{% else %}<span>No warning signs found</span>{% endif %}</summary>
+  {% if v.employer_brief.cautions %}<h3 class="late">Warning signs</h3><ul>{% for c in v.employer_brief.cautions %}<li class="minus">{{ c }}</li>{% endfor %}</ul>{% endif %}
+  {% if v.employer_brief.found %}<p>{{ v.employer_brief.about }}</p>
+  {% if v.employer_brief.notes %}<h3>Good to know</h3><ul>{% for c in v.employer_brief.notes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+  {% if v.employer_brief.recent %}<h3>Recent news</h3><ul>{% for c in v.employer_brief.recent %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+  {% if v.employer_brief.sources %}<p class="hint">Sources: {{ v.employer_brief.sources|join:", "|urlizetrunc:40 }}</p>{% endif %}
+  {% elif v.employer_brief.searched is False %}<p>Only the advert was checked, because the AI service in use then couldn't search the web. Look the employer up yourself before sharing personal documents.</p>{% if v.employer_brief.notes %}<ul>{% for c in v.employer_brief.notes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+  {% else %}<p>The employer couldn't be identified with confidence online. Check who they are before sharing personal documents.</p>{% endif %}
+</details></section>{% endif %}
+<section class="panel" id="notes"><details data-keep><summary>Your notes {% if v.notes %}<span>{{ v.notes|truncatechars:60 }}</span>{% endif %}</summary><form method="post" action="{% url 'save_details' v.pk %}" class="stack">{% csrf_token %}<label class="bare"><span class="sr">Notes</span><textarea name="notes" rows="4" placeholder="Contacts, interview dates, questions to ask">{{ v.notes }}</textarea></label><button class="btn small">Save notes</button></form></details></section>
+<section class="panel" id="correct"><details data-keep><summary>Correct the details</summary>
+  <form method="post" action="{% url 'save_details' v.pk %}" class="stack grid">{% csrf_token %}
+    <label class="wide">Title <input name="title" value="{{ v.title }}" required></label>
+    <label>Employer <input name="company" value="{{ v.company }}"></label><label>Location <input name="location" value="{{ v.location }}"></label>
+    <label>Type <select name="kind"><option value="job">Job</option><option value="task" {% if v.kind == "task" %}selected{% endif %}>Freelance task</option></select></label>
+    <label>Remote <select name="remote"><option value="">Not stated</option><option value="yes" {% if v.remote %}selected{% endif %}>Yes</option><option value="no" {% if v.remote is False %}selected{% endif %}>No</option></select></label>
+    <label>Pay from <input name="pay_min" inputmode="decimal" value="{{ v.pay_min|default_if_none:''|floatformat:'-2u' }}"></label><label>Pay to <input name="pay_max" inputmode="decimal" value="{{ v.pay_max|default_if_none:''|floatformat:'-2u' }}"></label>
+    <label>Currency <input name="pay_currency" maxlength="3" value="{{ v.pay_currency }}" placeholder="MWK"></label>
+    <label>Paid per <select name="pay_period"><option value=""></option>{% for k, l in periods %}<option value="{{ k }}" {% if v.pay_period == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Apply to (email) <input name="apply_email" type="email" value="{{ v.apply_email }}"></label><label>Contact name <input name="contact_name" value="{{ v.contact_name }}"></label>
+    <label>Closing date <input type="date" name="deadline" value="{{ v.deadline|date:'Y-m-d' }}"></label>
+    <label class="wide">Advert text <textarea name="description" rows="10">{{ v.description }}</textarea></label>
+    <div class="wide"><button class="btn">Save details</button></div>
+  </form></details></section>
+{% endblock %}

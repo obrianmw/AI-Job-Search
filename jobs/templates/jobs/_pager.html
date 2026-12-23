@@ -1,0 +1,6 @@
+{% if sheet.has_other_pages %}<nav class="pager" aria-label="Pages">
+  <span class="hint">{{ sheet.start_index }} to {{ sheet.end_index }} of {{ sheet.paginator.count }}</span>
+  {% if sheet.has_previous %}<a class="btn small" rel="prev" href="{% querystring page=sheet.previous_page_number %}">Previous</a>{% endif %}
+  {% for n in sheets %}{% if n == sheet.number %}<b aria-current="page" aria-label="Page {{ n }}">{{ n }}</b>{% elif n == sheet.paginator.ELLIPSIS %}<span aria-hidden="true">{{ n }}</span>{% else %}<a href="{% querystring page=n %}" aria-label="Page {{ n }}">{{ n }}</a>{% endif %}{% endfor %}
+  {% if sheet.has_next %}<a class="btn small" rel="next" href="{% querystring page=sheet.next_page_number %}">Next</a>{% endif %}
+</nav>{% endif %}

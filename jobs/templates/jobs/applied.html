@@ -1,0 +1,15 @@
+{% extends "jobs/base.html" %}
+{% block title %}Applied | AI Job Search{% endblock %}
+{% block main %}
+<div class="head"><div><h1>Applied</h1><p class="lead">Every job you've applied for, latest first.</p></div></div>
+{% if sheet.paginator.count %}
+{% if tabs|length > 2 %}<nav class="pair tabs" aria-label="Status">{% for k, label, n in tabs %}<a class="btn small" href="?status={{ k }}" {% if k == status %}aria-current="page"{% endif %}>{{ label }} ({{ n }})</a>{% endfor %}</nav>{% endif %}
+<section class="panel"><ul class="log applied">{% for v in sheet %}<li>
+  <div><b><a href="{% url 'vacancy' v.pk %}">{{ v.title }}</a></b>
+    <p class="meta"><span>{{ v.company|default:"Employer not stated" }}</span><span class="tag">{{ v.get_status_display }}</span>{% if v.deadline %}<span>{% if v.deadline < today %}Closed{% else %}Closes{% endif %} {{ v.deadline|date:"j M Y" }}</span>{% endif %}</p>
+    <p class="hint">{% if v.last_at %}{% if v.times > 1 %}Applied {{ v.times }} times, last on{% else %}Applied{% endif %} {{ v.last_at|date:"j F Y" }}{% else %}Date not recorded{% endif %}{% if v.last_sent %}, sent to {{ v.last_sent.to }}{% if v.last_sent.status == "unsure" %} <span class="late">(may not have been sent)</span>{% endif %}{% else %}, outside this system{% endif %}.
+    {% if v.only_self %}<span class="late">It only went to your own address, so the employer hasn't received it.</span> {% endif %}{% if v.answers %}<a href="{% url 'vacancy' v.pk %}#replies">{{ v.answers }} repl{{ v.answers|pluralize:"y,ies" }}{% if v.new_answers %}, {{ v.new_answers }} new{% endif %}</a>{% else %}No reply yet.{% endif %}</p></div>
+  <div class="pair">{% if v.times %}<a class="btn small" href="{% url 'vacancy' v.pk %}#sent" aria-label="What you sent for {{ v.title }}">What you sent</a>{% endif %}<a class="btn small primary" href="{% url 'apply' v.pk %}" aria-label="Apply again for {{ v.title }}">Apply again</a></div></li>{% endfor %}</ul></section>
+{% include "jobs/_pager.html" %}
+{% else %}<div class="empty"><p>You haven't applied for anything yet. Press Apply on a job on your <a href="{% url 'dashboard' %}">dashboard</a>. If you apply another way, set the job's status to Applied and it appears here.</p></div>{% endif %}
+{% endblock %}

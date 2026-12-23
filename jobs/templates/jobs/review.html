@@ -1,0 +1,23 @@
+{% extends "jobs/base.html" %}
+{% block title %}Review: {{ v.title }} | AI Job Search{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{% url 'apply' v.pk %}">Back to change it</a></p>
+<div class="head"><div><h1>Review and send</h1><p class="lead">Nothing has been sent yet. Open each attachment to check it.</p></div></div>
+{% if mail.status == "failed" %}<div class="notice error" role="alert"><p><strong>It wasn't sent.</strong> {{ mail.message }}</p></div>{% endif %}
+{% include "jobs/_employer_check.html" %}
+{% for w in warnings %}<div class="notice warn"><p>{{ w }}</p></div>{% endfor %}
+<div class="cols"><section class="panel">
+  <dl class="mail">{% if prefs.mail_address %}<dt>From</dt><dd>{{ p.full_name }} &lt;{{ prefs.mail_address }}&gt;</dd>{% endif %}<dt>To</dt><dd><b>{{ mail.to }}</b></dd><dt>Subject</dt><dd>{{ mail.subject }}</dd></dl>
+  <div class="letter">{{ mail.body|linebreaks }}</div>
+</section>
+<aside><section class="panel files-box"><h2>Attachments</h2>{% include "jobs/_files.html" %}</section>
+{% if prefs.mail_address %}
+<section class="panel"><form method="post" class="stack" id="send">{% csrf_token %}<button class="btn primary">Send to {{ mail.to }}</button><a class="btn" href="{% url 'apply' v.pk %}">Change something</a></form>
+<p class="hint after">This sends from your own mailbox and can't be undone. The vacancy then moves to Applied{% if prefs.track_replies %} and the system watches for a reply{% endif %}.</p></section>
+{% else %}
+<section class="panel"><h2>Send it from your email app</h2><p>Your mailbox isn't connected, so the system can't send this for you. <a href="{% url 'settings' %}#mailbox">Connect it in Settings</a>, or:</p>
+<ol><li>Open each attachment above and save it.</li><li><a href="{{ mailto }}">Open the email in your email app</a>, attach the files and send it.</li><li>Come back and mark it as applied.</li></ol>
+<form method="post" action="{% url 'set_status' v.pk %}">{% csrf_token %}<button class="btn" name="status" value="applied">Mark as applied</button></form></section>
+{% endif %}
+</aside></div>
+{% endblock %}

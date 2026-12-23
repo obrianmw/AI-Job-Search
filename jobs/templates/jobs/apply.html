@@ -1,0 +1,42 @@
+{% extends "jobs/base.html" %}
+{% block title %}{% if again %}Apply again{% else %}Quick apply{% endif %}: {{ v.title }} | AI Job Search{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{% url 'vacancy' v.pk %}">Back to the vacancy</a></p>
+<div class="head"><div><h1>{% if again %}Apply again{% else %}Quick apply{% endif %}</h1>
+  <p class="meta big"><span>{{ v.title }}</span>{% if v.company %}<span>{{ v.company }}</span>{% endif %}{% if v.deadline %}<span class="{% if v.deadline < today %}late{% endif %}">{% if v.deadline < today %}Closed{% else %}Closes{% endif %} {{ v.deadline|date:"j F Y" }}</span>{% endif %}</p></div></div>
+{% if sent_to_self %}<div class="notice info"><p><strong>Your earlier email for this job only went to your own address,</strong> on {{ sent.sent_at|date:"j F Y, H:i" }}. The employer hasn't received it, so apply as if for the first time.</p></div>
+{% elif sent %}<div class="notice warn"><p><strong>You already sent an application for this</strong> on {{ sent.sent_at|date:"j F Y, H:i" }} to {{ sent.to }}. This sends a new email, so mention in your message that you're applying again and why.</p></div>
+{% elif again %}<div class="notice warn"><p><strong>This job is marked {{ v.get_status_display }}</strong>{% if v.applied_at %}, from {{ v.applied_at|date:"j F Y" }}{% endif %}. Sending from here emails the employer an application.</p></div>{% endif %}
+{% if not app %}<div class="notice info"><p>There's no tailored application yet, so this uses your full CV and a standard email. The agents can write a CV, letter and email for this job first. It takes a minute or two.</p>
+  <form method="post" action="{% url 'start_work' v.pk 'prepare' %}">{% csrf_token %}<button class="btn small" {% if active %}disabled{% endif %}>{% if active %}Being written{% else %}Prepare application{% endif %}</button></form></div>
+{% elif app.concerns or not app.checked %}<div class="notice warn"><p>{% if app.concerns %}The Checker found claims your profile doesn't support.{% else %}You've edited this application since its claims were checked.{% endif %}</p><a class="btn small" href="{% url 'vacancy' v.pk %}#application">Look at the application</a></div>{% endif %}
+{% include "jobs/_employer_check.html" %}
+<form method="post" action="{% url 'apply' v.pk %}" enctype="multipart/form-data" class="sides" data-hold="{% if posted %}dirty{% endif %}">{% csrf_token %}
+  <button class="sr" name="review" value="1" tabindex="-1" aria-hidden="true">Review</button>
+  <section class="panel stack"><h2>Email</h2>
+    {% if not v.apply_email %}<div class="notice warn"><p><strong>The advert doesn't give an email address.</strong> Enter the one to send to.{% if v.url %} Some employers only take applications on their website: <a href="{{ v.url }}" target="_blank" rel="noopener">check the advert</a>.{% endif %}</p></div>{% endif %}
+    <div><label>To <input name="to" id="to" value="{{ to }}" required autocomplete="off" inputmode="email" placeholder="name@employer.com" {% if not to %}autofocus{% endif %}></label>
+    {% if others %}<p class="links"><span class="hint">Also in the advert:</span>{% for a in others %}<button type="button" class="btn small" data-address="{{ a }}">Add {{ a }}</button>{% endfor %}</p>{% endif %}</div>
+    <label>Subject <input name="subject" value="{{ subject }}" maxlength="300" required></label>
+    <label>Message <textarea name="body" rows="13" required>{{ body }}</textarea></label>
+  </section>
+  <section class="panel"><h2>Attachments</h2>
+    {% if asks %}<p class="hint">The advert asks for: {{ asks|join:", " }}.{% if state == "warning" %} Your documents aren't ticked because of the warning signs above.{% elif not posted %}<span id="ticked"> Those you've added are ticked for you.</span>{% endif %}</p>{% endif %}
+    {% if missing %}<div class="notice warn"><p><strong>Not added yet:</strong> {{ missing|join:", " }}. Add {{ missing|length|pluralize:"it,them" }} below and {{ missing|length|pluralize:"it's,they're" }} kept for next time.</p></div>{% endif %}
+    <div class="picks">
+      <label class="pick"><input type="checkbox" name="cv" {% if choice.cv %}checked{% endif %}><span><b>CV</b><small>{% if app %}Tailored to this job{% else %}From your profile{% endif %}</small></span></label>
+      <label class="pick {% if not letter %}off{% endif %}"><input type="checkbox" name="letter" {% if not letter %}disabled{% elif choice.letter %}checked{% endif %}><span><b>{% if v.kind == "task" %}Proposal{% else %}Cover letter{% endif %}</b><small>{% if letter %}Written for this job{% else %}Not written yet. Prepare application writes one{% endif %}</small></span></label>
+      {% for d in supporting %}<div class="pick"><label><input type="checkbox" name="files" value="{{ d.key }}" {% if d.key in choice.files %}checked{% endif %}><span><b>{{ d.name }}</b><small>{% if d.asked %}<strong>The advert asks for this</strong>{% elif not d.own %}Read for your profile{% else %}{{ d.note|default:"Supporting document" }}{% endif %}</small></span></label>{% if d.own %}<button class="btn small quiet" name="remove" value="{{ d.key }}" formnovalidate data-ask="Remove {{ d.name }} from your supporting documents? Applications already sent keep their copy.">Remove</button>{% endif %}</div>{% endfor %}
+    </div>
+    <h3>Add an ID, certificate or reference</h3>
+    <div class="papers">{% include "jobs/_paper_fields.html" %}<button class="btn" name="add" value="1" formnovalidate>Add</button></div>
+    <p class="hint">It's kept with <a href="{% url 'profile' %}#papers" target="_blank">your documents</a> for next time. The agents see its type and issuer, never the file.</p>
+    <div class="grid stack choices">
+      <fieldset><legend>Send as</legend>{% for k, t, d in packs %}<label class="pick"><input type="radio" name="pack" value="{{ k }}" {% if choice.pack == k %}checked{% endif %}><span><b>{{ t }}</b><small>{{ d }}</small></span></label>{% endfor %}</fieldset>
+      <fieldset><legend>File type</legend>{% for k, t, d in formats %}<label class="pick"><input type="radio" name="format" value="{{ k }}" {% if choice.format == k %}checked{% endif %}><span><b>{{ t }}</b><small>{{ d }}</small></span></label>{% endfor %}</fieldset>
+    </div>
+    <p class="hint">As separate files, your certificates keep their own file type.</p>
+  </section>
+  <div class="savebar"><button class="btn primary" name="review" value="1">Review before sending</button></div>
+</form>
+{% endblock %}

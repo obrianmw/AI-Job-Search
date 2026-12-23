@@ -1,0 +1,1 @@
+<div class="meter{% if value is None %} none{% endif %}"><span class="ml">{{ label }}</span><span class="mv">{% if value is None %}{{ note|default:"Unknown" }}{% else %}{{ value }}{% endif %}</span><span class="bar" aria-hidden="true"><i style="width:{{ value|default_if_none:0 }}%"></i></span></div>
