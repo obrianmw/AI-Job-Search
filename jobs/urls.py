@@ -27,6 +27,7 @@ urlpatterns = [
     path("settings", v.settings_page, name="settings"),
     path("settings/skill-set", v.save_skill_set, name="save_skill_set"),
     path("settings/source", v.save_source, name="save_source"),
+    path("settings/showing", v.save_showing, name="save_showing"),
     path("settings/preferences", v.save_preferences, name="save_preferences"),
     path("settings/ai", v.save_ai, name="save_ai"),
     path("settings/mailbox", v.save_mailbox, name="save_mailbox"),

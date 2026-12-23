@@ -56,7 +56,8 @@ If the dashboard says the agents are paused, it also says why. Fix that, then pr
 1. **Profile**: enter a link to your website or online profile, or add your CV, LinkedIn PDF and certificates, then correct the details. Fill in income and living costs for the money comparison.
 2. **Settings**: add a skill set, such as "Graphic design" with its keywords. Add any job links you like.
 3. **Dashboard**: it refreshes by itself every 3 hours while the system runs (change this in Settings), or press **Refresh** any time. Pressing it searches the job links in use now, reads failed uploads again and matches your uploads to your current skill sets. The best matches are scored, up to the daily limit. Choose online or uploaded, onsite or remote, and Malawi, elsewhere or worldwide above the cards.
-4. **Add advert**: upload, paste or link adverts you found yourself.
+4. **What shows on your dashboard** (in Settings): set the lowest ratings, how many of an advert's minimum requirements you must meet, and the least pay. New finds that fall short are left out, not deleted. A link on the dashboard shows them, with the reason on each.
+5. **Add advert**: upload, paste or link adverts you found yourself.
 
 ## Quick apply
 

@@ -8,7 +8,7 @@ from urllib.parse import quote, urlsplit
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Max, Q
 from django.db.models.functions import Coalesce
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -21,7 +21,7 @@ from django.views.decorators.http import require_POST
 from .agents import llm, services
 from .agents.pipeline import enqueue, parse_date, queue_scores, refresh_financial, refresh_uploads
 from .models import AICall, Advert, Application, Preferences, Profile, ProfileDocument, Reply, SentEmail, ServerIncident, SkillSet, Source, SupportingFile, Task, Vacancy
-from .services import apply as applying, export, mailbox, places
+from .services import apply as applying, export, mailbox, places, showing
 from .services.control import Refused, server
 from .services.documents import ACCEPT, DocumentError, check_upload
 from .services.net import FetchError, blocked_message, blocked_site, check_public
@@ -66,8 +66,15 @@ def dashboard(request):
     g, home = request.GET, places.home_country(Profile.load())
     status = g.get("status") if g.get("status") in STATUSES or g.get("status") == "all" else "review"
     old = "old" in g
+    prefs, currency = Preferences.load(), Profile.load().currency
+    hidden = {} if old else showing.left_out(prefs, currency)
+    below = "below" in g and not old  # The ones left out, with the reason on each card.
+    if below:
+        status = "new"
     everything = Vacancy.objects.leftover() if old else Vacancy.objects.current()
     counts = dict(everything.order_by().values_list("status").annotate(n=Count("pk")))
+    if hidden:
+        counts["new"] -= len(hidden)
     rows = everything.select_related("source", "skill_set", "advert").annotate(rank=Coalesce(F("overall"), F("quick_match") / 2))
     if status != "all":
         rows = rows.filter(status__in=REVIEW if status == "review" else [status])
@@ -79,8 +86,9 @@ def dashboard(request):
         rows = rows.filter(Q(title__icontains=g["q"]) | Q(company__icontains=g["q"]) | Q(location__icontains=g["q"]))
     order = {"chance": [F("chance").desc(nulls_last=True)], "money": [F("financial").desc(nulls_last=True)], "newest": ["-found"],
              "deadline": [F("deadline").asc(nulls_last=True)]}.get(g.get("sort"), ["-rank"])
-    rows = list(rows.order_by(*order, "-pk"))
+    rows = [v for v in rows.order_by(*order, "-pk") if (v.pk in hidden) == below]
     for v in rows:
+        v.short = hidden.get(v.pk)
         v.origin = "uploaded" if v.advert_id else "online"
         v.mode = {True: "remote", False: "onsite", None: "unstated"}[v.remote]
         v.country = places.country_of(v, home)
@@ -106,15 +114,15 @@ def dashboard(request):
     sections = [(title, [v for v in sheet if v.origin == key], sum(v.origin == key for v in shown))
                 for key, title in (("uploaded", "Uploaded by you"), ("online", "Found online"))]
     return render(request, "jobs/dashboard.html", {
-        "sections": [s for s in sections if s[1]], "sheet": sheet, "sheets": list(sheet.paginator.get_elided_page_range(sheet.number, on_each_side=1, on_ends=1)), "status": status, "g": g, "picked": picked, "old": old,
+        "sections": [s for s in sections if s[1]], "sheet": sheet, "sheets": list(sheet.paginator.get_elided_page_range(sheet.number, on_each_side=1, on_ends=1)), "status": status, "g": g, "picked": picked, "old": old, "below": below, "hidden": len(hidden),
         "origins": segment("from", "All", [("online", "Online"), ("uploaded", "Uploaded")]),
         "modes": segment("mode", "Any", [("onsite", "Onsite"), ("remote", "Remote"), ("unstated", "Not stated")]),
         "wheres": segment("where", "Anywhere", [("home", f"In {home}"), ("elsewhere", "Elsewhere"), ("worldwide", "Worldwide"), ("unknown", "Not stated")], "country"),
         "abroad": sorted(abroad.items(), key=lambda x: (-x[1], x[0])),
         "tabs": [("review", "To review", sum(counts.get(k, 0) for k in REVIEW))] + [(k, label, counts.get(k, 0)) for k, label in Vacancy.STATUS] + [("all", "All", sum(counts.values()))],
-        "skill_sets": SkillSet.objects.all(), "prefs": Preferences.load(), "today": timezone.localdate(), "leftovers": Vacancy.objects.leftover().count(),
+        "skill_sets": SkillSet.objects.all(), "prefs": prefs, "today": timezone.localdate(), "leftovers": Vacancy.objects.leftover().count(),
         "ai_ready": llm.ready(), "links_on": Source.objects.filter(enabled=True).count(),
-        "next_refresh": next_refresh(Preferences.load(), timezone.now()), "refreshing": Task.objects.filter(kind="search", ref=None, status__in=["queued", "running"]).exists(),
+        "next_refresh": next_refresh(prefs, timezone.now()), "refreshing": Task.objects.filter(kind="search", ref=None, status__in=["queued", "running"]).exists(),
         "unscored": Vacancy.objects.current().filter(overall=None, status__in=["new", "saved"]).count(),
     })
 
@@ -163,8 +171,10 @@ def vacancy(request, pk):
     replies = list(v.replies.order_by("-at"))
     Reply.objects.filter(vacancy=v, seen=False).update(seen=True)
     tasks = Task.objects.filter(ref=pk, kind__in=["score", "prepare", "check"])
+    prefs = Preferences.load()
     return render(request, "jobs/vacancy.html", {
-        "v": v, "app": app, "replies": replies, "mail_on": Preferences.load().mail_address, "shared_mail": mailbox.domain_of(v.apply_email) in mailbox.SHARED, "statuses": Vacancy.STATUS, "periods": Vacancy.PERIODS, "emails": v.emails.exclude(status__in=["draft", "failed"]).order_by("-pk"), "today": timezone.localdate(),
+        "v": v, "app": app, "replies": replies, "need": showing.requirements(v), "short": showing.reasons(v, prefs, Profile.load().currency) if v.status == "new" and not v.advert_id else [],
+        "mail_on": prefs.mail_address, "shared_mail": mailbox.domain_of(v.apply_email) in mailbox.SHARED, "statuses": Vacancy.STATUS, "periods": Vacancy.PERIODS, "emails": v.emails.exclude(status__in=["draft", "failed"]).order_by("-pk"), "today": timezone.localdate(),
         "active": tasks.filter(status__in=["queued", "running"]).first(),
         "failed": tasks.order_by("-pk").first() if tasks.exists() and tasks.order_by("-pk").first().status == "failed" else None,
         "cv_experience": [(i, e, "\n".join(e.get("bullets", []))) for i, e in enumerate(app.cv.get("experience", []))] if app else [],
@@ -670,7 +680,37 @@ def settings_page(request):
     return render(request, "jobs/settings.html", {
         "ai": services.SERVICES[prefs.ai_service], "ai_name": llm.service_name(), "ai_services": [(k, s) for k, s in services.SERVICES.items()], "ai_pending": pending, "ai_examples": services.EXAMPLES, "ai_ready": llm.ready(),
         "skill_sets": SkillSet.objects.annotate(n=Count("vacancy")), "sources": Source.objects.annotate(n=Count("vacancy")).order_by("name"),
-        "prefs": prefs, "work": SkillSet.WORK, "place": SkillSet.PLACE, "currency": Profile.load().currency, "blank": SkillSet()})
+        "prefs": prefs, "work": SkillSet.WORK, "place": SkillSet.PLACE, "currency": Profile.load().currency, "blank": SkillSet(), **showing_form(prefs)})
+
+
+def showing_form(prefs):
+    """The ratings with their settings, the best rating among new finds, and how many show now."""
+    new = Vacancy.objects.current().filter(status="new", advert=None)
+    best = new.aggregate(**{key: Max(key) for key, _ in showing.RATINGS})
+    total = new.count()
+    return {"ratings": [(key, label, getattr(prefs, f"show_{key}"), best[key]) for key, label in showing.RATINGS], "shares": showing.SHARES,
+            "new_total": total, "new_shown": total - len(showing.left_out(prefs, Profile.load().currency))}
+
+
+@require_POST
+def save_showing(request):
+    p, d, clear = Preferences.load(), request.POST, "clear" in request.POST
+    for key, _ in showing.RATINGS:
+        setattr(p, f"show_{key}", 0 if clear else int(min(100, amount(d.get(key)) or 0)))
+    share = d.get("requirements", "")
+    p.show_requirements = int(share) if not clear and share in {str(n) for n, _ in showing.SHARES} else 0
+    p.show_pay, p.show_fee = (None, None) if clear else (amount(d.get("pay")) or None, amount(d.get("fee")) or None)
+    for name in ("no_barrier", "scored_only", "open_only"):
+        setattr(p, f"show_{name}", not clear and name in d)
+    p.save(update_fields=[f.name for f in Preferences._meta.fields if f.name.startswith("show_")])
+    now = showing_form(p)
+    shown, total = now["new_shown"], now["new_total"]
+    text = "Every new vacancy shows again." if clear else f"Saved. {shown} of {total} new vacancies found online now show on your dashboard."
+    if total and not shown:
+        messages.warning(request, text + " Lower a requirement to see more.", extra_tags="warn")
+    else:
+        messages.success(request, text)
+    return redirect(reverse("settings") + "#showing")
 
 
 @require_POST

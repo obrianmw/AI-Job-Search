@@ -2,8 +2,9 @@
 {% block title %}Dashboard | AI Job Search{% endblock %}
 {% block main %}
 <div class="head">
-  <div><h1>{% if old %}From links no longer in use{% else %}Vacancies{% endif %}</h1>
-  <p class="lead">{% if refreshing %}Refreshing now. {% else %}{% if prefs.last_search %}Refreshed {{ prefs.last_search|date:"j M, H:i" }}. {% endif %}{% if next_refresh %}Next refresh about {{ next_refresh|date:"H:i" }}. {% endif %}{% endif %}{{ links_on }} job link{{ links_on|pluralize }} in use.</p></div>
+  <div><h1>{% if old %}From links no longer in use{% elif below %}Left out by your requirements{% else %}Vacancies{% endif %}</h1>
+  <p class="lead">{% if refreshing %}Refreshing now. {% else %}{% if prefs.last_search %}Refreshed {{ prefs.last_search|date:"j M, H:i" }}. {% endif %}{% if next_refresh %}Next refresh about {{ next_refresh|date:"H:i" }}. {% endif %}{% endif %}{{ links_on }} job link{{ links_on|pluralize }} in use.</p>
+  {% if below %}<p class="lead"><a href="{% url 'dashboard' %}">Back to your dashboard</a> or <a href="{% url 'settings' %}#showing">change your requirements</a>. Save one to keep it on your dashboard.</p>{% elif hidden %}<p class="lead">{{ hidden }} new vacanc{{ hidden|pluralize:"y,ies" }} left out by <a href="{% url 'settings' %}#showing">your requirements</a>. <a href="?below=1">See {{ hidden|pluralize:"it,them" }}</a></p>{% endif %}</div>
   <div class="actions">
     {% if unscored and profile_ready %}<form method="post" action="{% url 'score_waiting' %}">{% csrf_token %}<button class="btn">Score {{ unscored }} waiting</button></form>{% endif %}
     <form method="post" action="{% url 'search_now' %}">{% csrf_token %}<button class="btn primary">Refresh</button></form>
@@ -26,9 +27,9 @@
   {% include "jobs/_segment.html" with label="Place" key="where" options=wheres now=picked.where %}
 </div>
 <form class="filters" method="get">
-  {% for k, x in picked.items %}{% if x and k != "country" %}<input type="hidden" name="{{ k }}" value="{{ x }}">{% endif %}{% endfor %}{% if old %}<input type="hidden" name="old" value="1">{% endif %}
+  {% for k, x in picked.items %}{% if x and k != "country" %}<input type="hidden" name="{{ k }}" value="{{ x }}">{% endif %}{% endfor %}{% if old %}<input type="hidden" name="old" value="1">{% elif below %}<input type="hidden" name="below" value="1">{% endif %}
   <label>Find <input type="search" name="q" value="{{ g.q }}" placeholder="Title, employer or place"></label>
-  <label>Show <select name="status">{% for k, label, n in tabs %}<option value="{{ k }}" {% if k == status %}selected{% endif %}>{{ label }} ({{ n }})</option>{% endfor %}</select></label>
+  {% if not below %}<label>Show <select name="status">{% for k, label, n in tabs %}<option value="{{ k }}" {% if k == status %}selected{% endif %}>{{ label }} ({{ n }})</option>{% endfor %}</select></label>{% endif %}
   {% if abroad or picked.country %}<label>Country <select name="country"><option value="">Every country</option>{% for name, n in abroad %}<option value="{{ name }}" {% if name == picked.country %}selected{% endif %}>{{ name }} ({{ n }})</option>{% endfor %}</select></label>{% endif %}
   <label>Type <select name="kind"><option value="">Jobs and tasks</option><option value="job" {% if g.kind == "job" %}selected{% endif %}>Jobs</option><option value="task" {% if g.kind == "task" %}selected{% endif %}>Freelance tasks</option></select></label>
   <label>Skill set <select name="set"><option value="">All</option>{% for s in skill_sets %}<option value="{{ s.pk }}" {% if g.set == s.pk|stringformat:"d" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
@@ -39,7 +40,7 @@
 <section class="group"><h2>{{ title }} <span>{{ n }}</span></h2>
 <ul class="cards">{% for v in rows %}{% include "jobs/_card.html" %}{% endfor %}</ul></section>
 {% empty %}
-<div class="empty"><p>{% if request.GET %}Nothing matches these choices. <a href="{% url 'dashboard' %}">Clear them all</a>{% else %}No vacancies to review yet. Press Refresh, or <a href="{% url 'add_advert' %}">upload an advert</a>.{% endif %}</p></div>
+<div class="empty"><p>{% if request.GET %}Nothing matches these choices. <a href="{% url 'dashboard' %}">Clear them all</a>{% elif hidden %}No new vacancy meets your requirements yet. <a href="?below=1">See what was left out</a>, or <a href="{% url 'settings' %}#showing">change them</a>.{% else %}No vacancies to review yet. Press Refresh, or <a href="{% url 'add_advert' %}">upload an advert</a>.{% endif %}</p></div>
 {% endfor %}
 {% include "jobs/_pager.html" %}
 {% if old %}<p class="hint"><a href="{% url 'dashboard' %}">Back to current vacancies</a></p>{% elif leftovers %}<p class="hint">{{ leftovers }} earlier result{{ leftovers|pluralize }} from job links you've removed or turned off {{ leftovers|pluralize:"is,are" }} hidden. <a href="?old=1">Show {{ leftovers|pluralize:"it,them" }}</a></p>{% endif %}

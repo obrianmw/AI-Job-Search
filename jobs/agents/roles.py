@@ -101,9 +101,13 @@ def match(v, p):
                "beyond daily commuting distance of their home and they can't relocate, say so in `blocker`. Otherwise `blocker` is empty.\n"
                "Anchors: 85+ meets everything and stands out; 65-84 strong; 45-64 possible; 25-44 a stretch; below 25 unlikely.\n"
                "`reasons` cite evidence from the profile. `gaps` say what is missing and one honest way to address it. "
+               "`requirements` lists the advert's stated must-haves, up to 10, each in a few words: qualifications, years of experience, "
+               "skills, licences, languages. Leave out duties and anything called an advantage or preferred. `met` is yes, partly or no "
+               "going by the profile, or unclear when the profile couldn't show it. If the advert states none, leave it empty.\n"
                "Also record pay and deadline only if the advert states them." + UNTRUSTED + PLAIN,
                profile_text(p) + f"\nWilling to relocate: {'yes' if p.can_relocate else 'no'}\n" + advert_text(v),
-               obj(relevance=SCORE, chance=SCORE, verdict=S, blocker=S, reasons=arr(S), gaps=arr(obj(gap=S, advice=S)), remote=REMOTE,
+               obj(relevance=SCORE, chance=SCORE, verdict=S, blocker=S, reasons=arr(S), gaps=arr(obj(gap=S, advice=S)),
+                   requirements=arr(obj(need=S, met={"type": "string", "enum": ["yes", "partly", "no", "unclear"]})), remote=REMOTE,
                    kind=KIND, pay_min=N, pay_max=N, pay_currency=S, pay_period=PERIOD, deadline=S, apply_email=S))
 
 

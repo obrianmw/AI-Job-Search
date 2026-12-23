@@ -7,7 +7,7 @@
     <h3><a href="{% url 'vacancy' v.pk %}" title="{{ v.title }}">{{ v.title }}</a></h3>
     <p class="one">{{ v.company|default:"Employer not stated" }}</p>
     <p class="one">{% if v.pay_text %}{% if v.pay_estimated %}<abbr title="Estimated by the agents, not stated in the advert">Est.</abbr> {% endif %}<b>{{ v.pay_text }}</b>{% else %}Pay not stated{% endif %}</p>
-    {% if v.match_detail.blocker %}<p class="say blocker">{{ v.match_detail.blocker }}</p>{% elif v.match_detail.verdict %}<p class="say">{{ v.match_detail.verdict }}</p>{% endif %}
+    {% if v.short %}<p class="say blocker">{{ v.short|join:". " }}.</p>{% elif v.match_detail.blocker %}<p class="say blocker">{{ v.match_detail.blocker }}</p>{% elif v.match_detail.verdict %}<p class="say">{{ v.match_detail.verdict }}</p>{% endif %}
   </div>
   {% if v.overall is not None %}<div class="meters">{% meter "Relevance" v.relevance %}{% meter "Chance" v.chance %}{% meter "Money" v.financial %}{% meter "Living" v.living %}</div>{% endif %}
   <footer>

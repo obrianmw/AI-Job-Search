@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from django.utils import timezone
 
 from jobs.models import AICall, Advert, Application, Preferences, Profile, ProfileDocument, Reply, SkillSet, Source, Task, Vacancy
-from jobs.services import mailbox, money
+from jobs.services import mailbox, money, showing
 from jobs.services.documents import DocumentError, read_document
 from jobs.services.matching import best_skill_set, fingerprint, open_to, overall_score
 from jobs.services.net import FetchError
@@ -150,11 +150,21 @@ def queue_scores():
         return 0
     used = AICall.objects.filter(agent="Matcher", ok=True, at__date=timezone.localdate()).count()
     waiting = Task.objects.filter(kind="score", status__in=["queued", "running"]).count()
-    room = max(0, Preferences.load().daily_ai_scores - used - waiting)
+    prefs = Preferences.load()
+    room = max(0, prefs.daily_ai_scores - used - waiting)
     best = Vacancy.objects.current().filter(overall=None, status__in=["new", "saved"]).order_by("-quick_match", "-found")[:room]
+    best = list(best) + needs_requirements(prefs, profile)[:room - len(best)]
     for v in best:
         enqueue("score", v.pk, f"Score {v.title}", "Matcher")
     return len(best)
+
+
+def needs_requirements(prefs, profile):
+    """New finds scored before minimum requirements were recorded. Judged again only when that setting is on and nothing else rules them out."""
+    if not prefs.show_requirements:
+        return []
+    scored = Vacancy.objects.current().filter(status="new", advert=None).exclude(overall=None).order_by("-overall")
+    return [v for v in scored if "requirements" not in v.match_detail and not showing.reasons(v, prefs, profile.currency)]
 
 
 # Documents and adverts ----------------------------------------------------
@@ -299,7 +309,7 @@ def score(v, profile):
     v.apply_email = v.apply_email or mailbox.first_address(m["apply_email"])
     v.remote = YES_NO.get(m["remote"]) if v.remote is None else v.remote
     v.relevance, v.chance = m["relevance"], m["chance"]
-    v.match_detail = {k: m[k] for k in ("verdict", "blocker", "reasons", "gaps")}
+    v.match_detail = {k: m[k] for k in ("verdict", "blocker", "reasons", "gaps", "requirements")}
     i = roles.impact(v, profile)
     if not v.pay_text and i["estimate_currency"] and i["estimate_period"] and (i["estimate_min"] or i["estimate_max"]):
         v.pay_min, v.pay_max, v.pay_period, v.pay_estimated = i["estimate_min"], i["estimate_max"], i["estimate_period"], True
@@ -383,11 +393,11 @@ def run_check(task):
 
 # Email --------------------------------------------------------------------
 def alert_matches(prefs):
-    """Strong and well paid, with no known barrier, and not already announced."""
+    """Strong and well paid, with no known barrier, good enough for the dashboard, and not already announced."""
     rows = Vacancy.objects.filter(alerted_at=None, status__in=["new", "saved"], overall__gte=prefs.alert_overall,
                                   financial__gte=prefs.alert_financial).order_by("-overall")
-    today = timezone.localdate()
-    return [v for v in rows if not v.match_detail.get("blocker") and not (v.deadline and v.deadline < today)]
+    today, hidden = timezone.localdate(), showing.left_out(prefs, Profile.load().currency)
+    return [v for v in rows if v.pk not in hidden and not v.match_detail.get("blocker") and not (v.deadline and v.deadline < today)]
 
 
 def alert_text(matches):

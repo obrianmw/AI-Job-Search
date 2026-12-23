@@ -41,8 +41,10 @@
   <form method="post" action="{% url 'start_work' v.pk 'score' %}">{% csrf_token %}<button class="btn small" {% if active %}disabled{% endif %}>{% if v.overall is None %}Score this{% else %}Score again{% endif %}</button></form>
   </div>
   <div>
+  {% if short %}<p class="hint">Left out of your dashboard by <a href="{% url 'settings' %}#showing">your requirements</a>: {{ short|join:". " }}.</p>{% endif %}
   {% if v.match_detail.blocker %}<p class="blocker">{{ v.match_detail.blocker }}</p>{% endif %}
   {% if v.match_detail.verdict %}<p>{{ v.match_detail.verdict }}</p>{% endif %}
+  {% if need %}<h3>Minimum requirements: you fully meet {{ need.met }} of {{ need.total }}</h3><ul class="needs">{% for r in need.rows %}<li class="{{ r.met }}">{{ r.need }} <span class="hint">{% if r.met == "yes" %}Met{% elif r.met == "partly" %}Partly met{% elif r.met == "no" %}Not met{% else %}Your profile doesn't say{% endif %}</span></li>{% endfor %}</ul>{% endif %}
   {% if v.match_detail.reasons %}<h3>In your favour</h3><ul>{% for r in v.match_detail.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
   {% if v.match_detail.gaps %}<h3>Gaps</h3><ul>{% for x in v.match_detail.gaps %}<li>{{ x.gap }} <span class="hint">{{ x.advice }}</span></li>{% endfor %}</ul>{% endif %}
   {% if v.overall is None %}<p>The Matcher hasn't scored this yet, so this only counts your keywords and skills.</p>{% else %}<p class="hint">Estimates to help you choose, not predictions. 50 for living means no real change.</p>{% endif %}
